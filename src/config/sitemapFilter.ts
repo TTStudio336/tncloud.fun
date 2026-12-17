@@ -8,6 +8,7 @@ import { gamesConfig } from "./gamesConfig.ts";
 import { momentsConfig } from "./momentsConfig.ts";
 import { projectsConfig } from "./projectsConfig.ts";
 import { seriesConfig } from "./seriesConfig.ts";
+import { siteConfig } from "./siteConfig.ts";
 import { skillsConfig } from "./skillsConfig.ts";
 import { timelineConfig } from "./timelineConfig.ts";
 
@@ -33,16 +34,15 @@ export function getDisabledPages(): string[] {
  * 校验页面路径是否应当被收录进 sitemap。
  * 排除被关闭页面（例如 /skills/, /skills/index.html 等）以及 404 跳转存根。
  */
-export function isSitemapPageAllowed(pageUrl: string): boolean {
-	const disabled = getDisabledPages();
-	for (const p of disabled) {
-		if (
-			pageUrl.endsWith(`/${p}/`) ||
-			pageUrl.endsWith(`/${p}`) ||
-			pageUrl.includes(`/${p}/`)
-		) {
-			return false;
-		}
-	}
-	return true;
+export function isSitemapPageAllowed(
+	pageUrl: string,
+	base = siteConfig.base ?? "/",
+): boolean {
+	const { pathname } = new URL(pageUrl, "https://localhost");
+	const prefix = base.replace(/\/?$/, "/");
+	const path = pathname.startsWith(prefix)
+		? pathname.slice(prefix.length)
+		: pathname.slice(1);
+	const [section] = path.split("/");
+	return !["404", "404.html", ...getDisabledPages()].includes(section);
 }

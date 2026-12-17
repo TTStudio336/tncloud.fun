@@ -1,6 +1,6 @@
 import type { CollectionEntry } from "astro:content";
-import { getPostUrl } from "./url-utils.ts";
 import type { LlmsConfig, LlmsCustomLink } from "@/types/llmsConfig";
+import { getPostUrl, toAbsoluteUrl } from "./url-utils.ts";
 
 const CODE_BLOCK_RE =
 	/(?:^|\n)(?<marker>\s*(?:`{3,}|~{3,}))([\s\w-]*)\n[\s\S]*?\n\k<marker>(?:\n|$)/g;
@@ -101,17 +101,7 @@ export function truncateDescription(desc: string, maxLen = 200): string {
 	return `${singleLine.slice(0, maxLen - 1)}…`;
 }
 
-/**
- * 格式化相对或绝对链接为完整 URL
- */
-export function toAbsoluteUrl(url: string, baseUrl: string): string {
-	if (url.startsWith("http://") || url.startsWith("https://")) {
-		return url;
-	}
-	const cleanBase = baseUrl.replace(/\/$/, "");
-	const cleanPath = url.startsWith("/") ? url : `/${url}`;
-	return `${cleanBase}${cleanPath}`;
-}
+export { toAbsoluteUrl };
 
 export interface GenerateLlmsTxtOptions {
 	posts: CollectionEntry<"posts">[];
@@ -181,7 +171,7 @@ export function generateLlmsTxt(options: GenerateLlmsTxtOptions): string {
 	}
 
 	// 4. Full Content Dump
-	if (config.generateFull !== false) {
+	if (config.generateFull) {
 		output += "## Full Text Dump\n";
 		const fullUrl = toAbsoluteUrl("/llms-full.txt", baseUrl);
 		output += `- [Full Text Archive](${fullUrl}): Complete, concatenated Markdown content of all public articles for full-context ingestion.\n`;
@@ -191,6 +181,7 @@ export function generateLlmsTxt(options: GenerateLlmsTxtOptions): string {
 }
 
 export interface GenerateLlmsFullTxtOptions {
+	cleanedBodies?: Map<string, string>;
 	posts: CollectionEntry<"posts">[];
 	baseUrl: string;
 	config: LlmsConfig;
@@ -227,7 +218,9 @@ export function generateLlmsFullTxt(
 			output += `- **Description**: ${post.data.description}\n`;
 		output += "\n";
 
-		const cleanedBody = cleanMarkdownForLLM(post.body || "");
+		const cleanedBody =
+			options.cleanedBodies?.get(post.id) ??
+			cleanMarkdownForLLM(post.body || "");
 		if (cleanedBody) {
 			output += `${cleanedBody}\n\n`;
 		}

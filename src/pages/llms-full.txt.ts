@@ -1,5 +1,6 @@
 import { getSortedPosts } from "@utils/content-utils";
-import { generateLlmsFullTxt } from "@utils/llms-utils";
+import { resolveLlmsImages } from "@utils/llms-images";
+import { cleanMarkdownForLLM, generateLlmsFullTxt } from "@utils/llms-utils";
 import { isEncryptedPost } from "@utils/post-encryption";
 import type { APIContext, APIRoute } from "astro";
 import { llmsConfig, siteConfig } from "@/config";
@@ -36,7 +37,17 @@ export const GET: APIRoute = async (context: APIContext) => {
 		return true;
 	});
 
+	const cleanedBodies = new Map<string, string>();
+	for (const post of publicPosts) {
+		const body = cleanMarkdownForLLM(post.body ?? "");
+		cleanedBodies.set(
+			post.id,
+			await resolveLlmsImages(body, post.filePath, siteUrl),
+		);
+	}
+
 	const content = generateLlmsFullTxt({
+		cleanedBodies,
 		posts: publicPosts,
 		baseUrl: siteUrl,
 		config: llmsConfig,

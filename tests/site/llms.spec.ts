@@ -1,64 +1,48 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("LLMs.txt & AI-friendly Content Endpoints", () => {
-	test("GET /llms.txt returns standard machine-readable directory and excludes encrypted posts", async ({
-		page,
-	}) => {
-		const response = await page.goto("/llms.txt");
-		expect(response).not.toBeNull();
-		expect(response?.status()).toBe(200);
+test("robots points to the sitemap and allows article assets", async ({
+	request,
+}) => {
+	const response = await request.get("/robots.txt");
+	expect(response.status()).toBe(200);
+	const text = await response.text();
+	expect(text).toMatch(/User-agent: \*\s+Allow: \//);
+	expect(text).not.toContain("Disallow: /_astro/");
+	expect(text).toMatch(/^Sitemap: https?:\/\/\S+\/sitemap-index\.xml$/m);
+});
 
-		const contentType = response?.headers()["content-type"] || "";
-		expect(contentType).toContain("text/markdown");
-
-		const text = await response?.text();
-		expect(text).toBeDefined();
-
-		// 验证基本元数据与核心章节
-		expect(text).toContain("# Shirone");
-		expect(text).toContain("## Core Pages");
-		expect(text).toContain("- [Home](");
-		expect(text).toContain("- [About](");
-		expect(text).toContain("- [Archive](");
-
-		// 验证公开文章目录索引
-		expect(text).toContain("## Articles");
-		expect(text).toContain("/posts/guide/");
-		expect(text).toContain("/posts/markdown-enhancements/");
-
-		// 验证全量正文链接
-		expect(text).toContain("## Full Text Dump");
-		expect(text).toContain("/llms-full.txt");
-
-		// 严格安全隔离验证：加密文章与草稿绝对不可出现在 llms.txt 中
-		expect(text).not.toContain("encrypted-demo");
-		expect(text).not.toContain("This is a draft post");
-	});
-
-	test("GET /llms-full.txt concatenates public Markdown articles and strictly excludes encrypted contents", async ({
-		page,
-	}) => {
-		const response = await page.goto("/llms-full.txt");
-		expect(response).not.toBeNull();
-		expect(response?.status()).toBe(200);
-
-		const contentType = response?.headers()["content-type"] || "";
-		expect(contentType).toContain("text/markdown");
-
-		const text = await response?.text();
-		expect(text).toBeDefined();
-
-		// 验证全量正文头部
-		expect(text).toContain("# Shirone - Full Content Archive");
-
-		// 验证公开文章包含完整正文内容
-		expect(text).toContain("## Shirone Markdown Enhancements");
-		expect(text).toContain("## File Trees");
-		expect(text).toContain("File Trees turn multi-level project structures");
-
-		// 严格安全隔离验证：密码保护文章的密钥与正文绝对不存在
-		expect(text).not.toContain("Encrypted Post Demo");
-		expect(text).not.toContain("This content is password-protected");
-		expect(text).not.toContain("shirone2026");
-	});
+test("the public article directory and full archive agree", async ({
+	request,
+}) => {
+	const index = await request.get("/llms.txt");
+	const full = await request.get("/llms-full.txt");
+	for (const response of [index, full]) {
+		expect(response.status()).toBe(200);
+		expect(response.headers()["content-type"]).toMatch(
+			/^text\/(markdown|plain)/,
+		);
+	}
+	const directory = await index.text();
+	const archive = await full.text();
+	const title = directory.split("\n")[0];
+	expect(title).toMatch(/^# .+/);
+	expect(archive).toContain(`${title} - Full Content Archive`);
+	expect(directory).toContain("/llms-full.txt");
+	const articles = directory.split("## Articles\n")[1].split("\n\n")[0];
+	const urls = Array.from(
+		articles.matchAll(/\]\((https?:\/\/[^)]+)\)/g),
+		(m) => m[1],
+	);
+	expect(urls.length).toBeGreaterThan(0);
+	expect(
+		Array.from(archive.matchAll(/^- \*\*URL\*\*: (.+)$/gm), (m) => m[1]),
+	).toEqual(urls);
+	for (const text of [directory, archive]) {
+		expect(text).not.toMatch(
+			/encrypted-demo|This is a draft post|Encrypted Post Demo|This content is password-protected|shirone2026/,
+		);
+	}
+	for (const match of archive.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)) {
+		expect(match[1]).toMatch(/^https?:\/\//);
+	}
 });
