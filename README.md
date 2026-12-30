@@ -4,7 +4,7 @@
 
 # Lambent's blog
 
-基于 Shirome 主题打造的个人博客。
+基于 Shirone 主题打造的个人博客。
 </div>
 
 > [!tip]
@@ -14,7 +14,7 @@
 >
 > 除了长文写作，Shirone 也适合展示瞬间、相册、追番、友链、项目、技能、设备、游戏、系列连载和时间线等个人内容。
 
-## Shirome 中的能力
+## Shirone 中的能力
 
 - 基于 HCT 的动态配色，支持 Material 3 与 Material 3 Expressive 规范
 - 明暗主题、横幅与纯色背景、可选纹理以及访客显示偏好
